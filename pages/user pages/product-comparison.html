@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compare Products - SuperMall</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .comparison-container {
+      padding: 3rem 0;
+    }
+
+    .product-selector {
+      background-color: var(--white);
+      padding: 2rem;
+      border-radius: 10px;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+    }
+
+    .selector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1rem;
+    }
+
+    .comparison-table-wrapper {
+      overflow-x: auto;
+    }
+
+    .comparison-table {
+      width: 100%;
+      background-color: var(--white);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .comparison-table th {
+      background-color: var(--primary-color);
+      color: var(--white);
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .comparison-table td {
+      padding: 1.5rem;
+      text-align: center;
+      vertical-align: top;
+    }
+
+    .comparison-table tbody tr:nth-child(odd) {
+      background-color: var(--light-bg);
+    }
+
+    .product-image {
+      width: 150px;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin: 0 auto;
+      display: block;
+    }
+
+    .price-cell {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: var(--success-color);
+    }
+
+    .feature-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .feature-list li {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .feature-list li:last-child {
+      border-bottom: none;
+    }
+
+    .better {
+      color: var(--success-color);
+      font-weight: bold;
+    }
+
+    .worse {
+      color: var(--accent-color);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="logo">
+        <h1>UNIFIED MENTOR</h1>
+        <p>COMPARE PRODUCTS</p>
+      </div>
+      <nav>
+        <ul>
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="user-dashboard.html">Browse Shops</a></li>
+          <li><a href="category-details.html">Categories</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="comparison-container">
+      <div class="container">
+        <h2 class="mb-3">Compare Products</h2>
+        <p class="mb-4">Select products from different shops to compare their features and prices</p>
+
+        <div class="product-selector">
+          <h3>Select Products to Compare</h3>
+          <div class="selector-grid">
+            <div class="form-group">
+              <label for="product1">Product 1</label>
+              <select id="product1" onchange="loadComparison()">
+                <option value="">-- Select Product --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="product2">Product 2</label>
+              <select id="product2" onchange="loadComparison()">
+                <option value="">-- Select Product --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="product3">Product 3 (Optional)</label>
+              <select id="product3" onchange="loadComparison()">
+                <option value="">-- Select Product --</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="comparison-result"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2024 SuperMall - Unified Mentor. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="../js/config.js"></script>
+  <script>
+    let allProducts = [];
+
+    async function loadProducts() {
+      try {
+        const { data: products, error } = await supabase
+          .from('products')
+          .select(`
+            *,
+            shops (shop_name)
+          `)
+          .eq('is_available', true)
+          .order('product_name');
+
+        if (error) throw error;
+
+        allProducts = products || [];
+
+        // Populate all three select dropdowns
+        ['product1', 'product2', 'product3'].forEach(selectId => {
+          const select = document.getElementById(selectId);
+          products.forEach(product => {
+            const option = document.createElement('option');
+            option.value = product.id;
+            option.textContent = `${product.product_name} - ${product.shops?.shop_name || 'Unknown Shop'}`;
+            select.appendChild(option);
+          });
+        });
+      } catch (error) {
+        console.error('Error loading products:', error);
+      }
+    }
+
+    async function loadComparison() {
+      const product1Id = document.getElementById('product1').value;
+      const product2Id = document.getElementById('product2').value;
+      const product3Id = document.getElementById('product3').value;
+
+      if (!product1Id || !product2Id) {
+        document.getElementById('comparison-result').innerHTML = '';
+        return;
+      }
+
+      const productIds = [product1Id, product2Id];
+      if (product3Id) productIds.push(product3Id);
+
+      try {
+        const { data: products, error } = await supabase
+          .from('products')
+          .select(`
+            *,
+            shops (shop_name)
+          `)
+          .in('id', productIds);
+
+        if (error) throw error;
+
+        displayComparison(products);
+      } catch (error) {
+        document.getElementById('comparison-result').innerHTML = 
+          `<div class="alert alert-error">${error.message}</div>`;
+      }
+    }
+
+    function displayComparison(products) {
+      if (!products || products.length < 2) {
+        document.getElementById('comparison-result').innerHTML = '';
+        return;
+      }
+
+      // Find the best price
+      const prices = products.map(p => p.discount_price || p.price);
+      const bestPrice = Math.min(...prices);
+
+      const resultContainer = document.getElementById('comparison-result');
+      resultContainer.innerHTML = `
+        <div class="comparison-table-wrapper">
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                ${products.map(p => `<th>${p.product_name}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Image</strong></td>
+                ${products.map(p => `
+                  <td>
+                    <img src="${p.image_url || 'https://via.placeholder.com/150'}" 
+                         alt="${p.product_name}"
+                         class="product-image"
+                         onerror="this.src='https://via.placeholder.com/150'">
+                  </td>
+                `).join('')}
+              </tr>
+              <tr>
+                <td><strong>Shop</strong></td>
+                ${products.map(p => `<td>${p.shops?.shop_name || 'Unknown'}</td>`).join('')}
+              </tr>
+              <tr>
+                <td><strong>Price</strong></td>
+                ${products.map(p => {
+                  const price = p.discount_price || p.price;
+                  const isBest = price === bestPrice;
+                  return `<td class="price-cell ${isBest ? 'better' : ''}">
+                    $${price}
+                    ${p.discount_price ? `<br><small class="old-price">$${p.price}</small>` : ''}
+                    ${isBest ? '<br><small style="color: var(--success-color);">✓ Best Price</small>' : ''}
+                  </td>`;
+                }).join('')}
+              </tr>
+              <tr>
+                <td><strong>Description</strong></td>
+                ${products.map(p => `<td>${p.description || 'N/A'}</td>`).join('')}
+              </tr>
+              <tr>
+                <td><strong>Stock</strong></td>
+                ${products.map(p => `
+                  <td ${p.stock_quantity > 10 ? 'class="better"' : p.stock_quantity === 0 ? 'class="worse"' : ''}>
+                    ${p.stock_quantity} units
+                    ${p.stock_quantity === 0 ? '<br><small>(Out of Stock)</small>' : ''}
+                  </td>
+                `).join('')}
+              </tr>
+              <tr>
+                <td><strong>Availability</strong></td>
+                ${products.map(p => `
+                  <td class="${p.is_available ? 'better' : 'worse'}">
+                    ${p.is_available ? '✓ Available' : '✗ Unavailable'}
+                  </td>
+                `).join('')}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top: 2rem; text-align: center;">
+          <p><strong>Legend:</strong> <span class="better">Green</span> indicates better value, <span class="worse">Red</span> indicates issues</p>
+        </div>
+      `;
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>

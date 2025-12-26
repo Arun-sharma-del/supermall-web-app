@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Categories & Floors - SuperMall</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .tab-buttons {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .tab-btn {
+      padding: 0.75rem 1.5rem;
+      background-color: var(--light-bg);
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.3s;
+    }
+
+    .tab-btn.active {
+      background-color: var(--secondary-color);
+      color: var(--white);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .item-card {
+      background-color: var(--white);
+      padding: 1.5rem;
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .form-container {
+      max-width: 600px;
+      margin: 2rem auto;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="logo">
+        <h1>UNIFIED MENTOR</h1>
+        <p>MANAGE CATEGORIES & FLOORS</p>
+      </div>
+      <nav>
+        <ul>
+          <li><a href="admin-dashboard.html">Dashboard</a></li>
+          <li><a href="manage-shops.html">Manage Shops</a></li>
+          <li><a href="#" onclick="handleSignOut()">Logout</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container" style="padding: 3rem 0;">
+      <h2 class="mb-3">Manage Categories & Floors</h2>
+      <div id="alert-container"></div>
+
+      <div class="tab-buttons">
+        <button class="tab-btn active" onclick="switchTab('categories')">Categories</button>
+        <button class="tab-btn" onclick="switchTab('floors')">Floors</button>
+      </div>
+
+      <!-- Categories Tab -->
+      <div id="categories-tab" class="tab-content active">
+        <div class="card form-container">
+          <h3>Add New Category</h3>
+          <form id="category-form">
+            <div class="form-group">
+              <label for="cat-name">Category Name *</label>
+              <input type="text" id="cat-name" required>
+            </div>
+            <div class="form-group">
+              <label for="cat-desc">Description</label>
+              <textarea id="cat-desc" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="cat-image">Image URL</label>
+              <input type="url" id="cat-image">
+            </div>
+            <button type="submit" class="btn btn-success" style="width: 100%;">Add Category</button>
+          </form>
+        </div>
+
+        <h3 class="mt-4 mb-3">Existing Categories</h3>
+        <div id="categories-list" class="item-grid">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+      <!-- Floors Tab -->
+      <div id="floors-tab" class="tab-content">
+        <div class="card form-container">
+          <h3>Add New Floor</h3>
+          <form id="floor-form">
+            <div class="form-group">
+              <label for="floor-name">Floor Name *</label>
+              <input type="text" id="floor-name" required>
+            </div>
+            <div class="form-group">
+              <label for="floor-number">Floor Number *</label>
+              <input type="number" id="floor-number" required>
+            </div>
+            <div class="form-group">
+              <label for="floor-desc">Description</label>
+              <textarea id="floor-desc" rows="3"></textarea>
+            </div>
+            <button type="submit" class="btn btn-success" style="width: 100%;">Add Floor</button>
+          </form>
+        </div>
+
+        <h3 class="mt-4 mb-3">Existing Floors</h3>
+        <div id="floors-list" class="item-grid">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2024 SuperMall - Unified Mentor. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="../js/config.js"></script>
+  <script>
+    function switchTab(tab) {
+      const tabs = document.querySelectorAll('.tab-content');
+      const buttons = document.querySelectorAll('.tab-btn');
+
+      tabs.forEach(t => t.classList.remove('active'));
+      buttons.forEach(b => b.classList.remove('active'));
+
+      if (tab === 'categories') {
+        document.getElementById('categories-tab').classList.add('active');
+        buttons[0].classList.add('active');
+      } else {
+        document.getElementById('floors-tab').classList.add('active');
+        buttons[1].classList.add('active');
+      }
+    }
+
+    function showAlert(message, type) {
+      const alertContainer = document.getElementById('alert-container');
+      alertContainer.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+      setTimeout(() => {
+        alertContainer.innerHTML = '';
+      }, 5000);
+    }
+
+    async function loadCategories() {
+      const session = await checkAuth();
+      if (!session) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('categories')
+          .select('*')
+          .order('category_name');
+
+        if (error) throw error;
+
+        const container = document.getElementById('categories-list');
+        if (!data || data.length === 0) {
+          container.innerHTML = '<p>No categories found.</p>';
+          return;
+        }
+
+        container.innerHTML = data.map(cat => `
+          <div class="item-card">
+            <h4>${cat.category_name}</h4>
+            <p>${cat.description || 'No description'}</p>
+            <button class="btn btn-small btn-danger mt-2" onclick="deleteCategory('${cat.id}')">Delete</button>
+          </div>
+        `).join('');
+      } catch (error) {
+        document.getElementById('categories-list').innerHTML = 
+          `<div class="alert alert-error">${error.message}</div>`;
+      }
+    }
+
+    async function loadFloors() {
+      try {
+        const { data, error } = await supabase
+          .from('floors')
+          .select('*')
+          .order('floor_number');
+
+        if (error) throw error;
+
+        const container = document.getElementById('floors-list');
+        if (!data || data.length === 0) {
+          container.innerHTML = '<p>No floors found.</p>';
+          return;
+        }
+
+        container.innerHTML = data.map(floor => `
+          <div class="item-card">
+            <h4>${floor.floor_name}</h4>
+            <p>Floor Number: ${floor.floor_number}</p>
+            <p>${floor.description || 'No description'}</p>
+            <button class="btn btn-small btn-danger mt-2" onclick="deleteFloor('${floor.id}')">Delete</button>
+          </div>
+        `).join('');
+      } catch (error) {
+        document.getElementById('floors-list').innerHTML = 
+          `<div class="alert alert-error">${error.message}</div>`;
+      }
+    }
+
+    document.getElementById('category-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const catData = {
+        category_name: document.getElementById('cat-name').value,
+        description: document.getElementById('cat-desc').value,
+        image_url: document.getElementById('cat-image').value
+      };
+
+      try {
+        const { error } = await supabase
+          .from('categories')
+          .insert([catData]);
+
+        if (error) throw error;
+
+        showAlert('Category added successfully!', 'success');
+        e.target.reset();
+        loadCategories();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    });
+
+    document.getElementById('floor-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const floorData = {
+        floor_name: document.getElementById('floor-name').value,
+        floor_number: parseInt(document.getElementById('floor-number').value),
+        description: document.getElementById('floor-desc').value
+      };
+
+      try {
+        const { error } = await supabase
+          .from('floors')
+          .insert([floorData]);
+
+        if (error) throw error;
+
+        showAlert('Floor added successfully!', 'success');
+        e.target.reset();
+        loadFloors();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    });
+
+    async function deleteCategory(id) {
+      if (!confirm('Are you sure you want to delete this category?')) return;
+
+      try {
+        const { error } = await supabase
+          .from('categories')
+          .delete()
+          .eq('id', id);
+
+        if (error) throw error;
+
+        showAlert('Category deleted successfully!', 'success');
+        loadCategories();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    }
+
+    async function deleteFloor(id) {
+      if (!confirm('Are you sure you want to delete this floor?')) return;
+
+      try {
+        const { error } = await supabase
+          .from('floors')
+          .delete()
+          .eq('id', id);
+
+        if (error) throw error;
+
+        showAlert('Floor deleted successfully!', 'success');
+        loadFloors();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    }
+
+    async function handleSignOut() {
+      if (confirm('Are you sure you want to logout?')) {
+        await signOut();
+      }
+    }
+
+    loadCategories();
+    loadFloors();
+  </script>
+</body>
+</html>

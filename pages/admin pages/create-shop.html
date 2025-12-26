@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Shop - SuperMall</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="logo">
+        <h1>UNIFIED MENTOR</h1>
+        <p>CREATE SHOP</p>
+      </div>
+      <nav>
+        <ul>
+          <li><a href="admin-dashboard.html">Dashboard</a></li>
+          <li><a href="manage-shops.html">Manage Shops</a></li>
+          <li><a href="#" onclick="handleSignOut()">Logout</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container" style="padding: 3rem 0;">
+      <div class="card" style="max-width: 800px; margin: 0 auto;">
+        <h2>Create New Shop</h2>
+        <div id="alert-container"></div>
+        
+        <form id="shop-form">
+          <div class="form-group">
+            <label for="shop-name">Shop Name *</label>
+            <input type="text" id="shop-name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="owner-name">Owner Name *</label>
+            <input type="text" id="owner-name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email *</label>
+            <input type="email" id="email" required>
+          </div>
+
+          <div class="form-group">
+            <label for="phone">Phone</label>
+            <input type="tel" id="phone">
+          </div>
+
+          <div class="form-group">
+            <label for="address">Address</label>
+            <textarea id="address" rows="3"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="city">City</label>
+            <input type="text" id="city">
+          </div>
+
+          <div class="form-group">
+            <label for="state">State</label>
+            <input type="text" id="state">
+          </div>
+
+          <div class="form-group">
+            <label for="pincode">Pincode</label>
+            <input type="text" id="pincode">
+          </div>
+
+          <div class="form-group">
+            <label for="description">Description</label>
+            <textarea id="description" rows="4"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="image-url">Image URL</label>
+            <input type="url" id="image-url" placeholder="https://example.com/image.jpg">
+          </div>
+
+          <div class="form-group">
+            <label for="categories">Categories</label>
+            <select id="categories" multiple size="5">
+              <!-- Will be populated dynamically -->
+            </select>
+            <small>Hold Ctrl (Cmd on Mac) to select multiple</small>
+          </div>
+
+          <div class="form-group">
+            <label for="floors">Floors</label>
+            <select id="floors" multiple size="5">
+              <!-- Will be populated dynamically -->
+            </select>
+            <small>Hold Ctrl (Cmd on Mac) to select multiple</small>
+          </div>
+
+          <button type="submit" class="btn btn-success" style="width: 100%;">Create Shop</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2024 SuperMall - Unified Mentor. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="../js/config.js"></script>
+  <script>
+    async function loadFormData() {
+      // Check authentication
+      const session = await checkAuth();
+      if (!session) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      // Load categories
+      try {
+        const { data: categories, error: catError } = await supabase
+          .from('categories')
+          .select('*')
+          .order('category_name');
+
+        if (!catError && categories) {
+          const select = document.getElementById('categories');
+          categories.forEach(cat => {
+            const option = document.createElement('option');
+            option.value = cat.id;
+            option.textContent = cat.category_name;
+            select.appendChild(option);
+          });
+        }
+
+        // Load floors
+        const { data: floors, error: floorError } = await supabase
+          .from('floors')
+          .select('*')
+          .order('floor_number');
+
+        if (!floorError && floors) {
+          const select = document.getElementById('floors');
+          floors.forEach(floor => {
+            const option = document.createElement('option');
+            option.value = floor.id;
+            option.textContent = floor.floor_name;
+            select.appendChild(option);
+          });
+        }
+      } catch (error) {
+        console.error('Error loading form data:', error);
+      }
+    }
+
+    function showAlert(message, type) {
+      const alertContainer = document.getElementById('alert-container');
+      alertContainer.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+      setTimeout(() => {
+        alertContainer.innerHTML = '';
+      }, 5000);
+    }
+
+    async function handleSignOut() {
+      if (confirm('Are you sure you want to logout?')) {
+        await signOut();
+      }
+    }
+
+    document.getElementById('shop-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const shopData = {
+        shop_name: document.getElementById('shop-name').value,
+        owner_name: document.getElementById('owner-name').value,
+        email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value,
+        address: document.getElementById('address').value,
+        city: document.getElementById('city').value,
+        state: document.getElementById('state').value,
+        pincode: document.getElementById('pincode').value,
+        description: document.getElementById('description').value,
+        image_url: document.getElementById('image-url').value,
+        is_active: true
+      };
+
+      try {
+        // Insert shop
+        const { data: shop, error: shopError } = await supabase
+          .from('shops')
+          .insert([shopData])
+          .select()
+          .single();
+
+        if (shopError) throw shopError;
+
+        // Insert shop-category relationships
+        const selectedCategories = Array.from(document.getElementById('categories').selectedOptions)
+          .map(opt => opt.value);
+        
+        if (selectedCategories.length > 0) {
+          const categoryLinks = selectedCategories.map(catId => ({
+            shop_id: shop.id,
+            category_id: catId
+          }));
+
+          const { error: catError } = await supabase
+            .from('shop_categories')
+            .insert(categoryLinks);
+
+          if (catError) console.error('Category link error:', catError);
+        }
+
+        // Insert shop-floor relationships
+        const selectedFloors = Array.from(document.getElementById('floors').selectedOptions)
+          .map(opt => opt.value);
+        
+        if (selectedFloors.length > 0) {
+          const floorLinks = selectedFloors.map(floorId => ({
+            shop_id: shop.id,
+            floor_id: floorId
+          }));
+
+          const { error: floorError } = await supabase
+            .from('shop_floors')
+            .insert(floorLinks);
+
+          if (floorError) console.error('Floor link error:', floorError);
+        }
+
+        showAlert('Shop created successfully!', 'success');
+        setTimeout(() => {
+          window.location.href = 'manage-shops.html';
+        }, 1500);
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    });
+
+    loadFormData();
+  </script>
+</body>
+</html>

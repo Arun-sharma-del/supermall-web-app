@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - SuperMall</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .dashboard-container {
+      padding: 3rem 0;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 2rem;
+      margin-top: 2rem;
+    }
+
+    .dashboard-card {
+      background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
+      color: var(--white);
+      padding: 2rem;
+      border-radius: 10px;
+      text-align: center;
+      transition: transform 0.3s;
+      cursor: pointer;
+      text-decoration: none;
+      display: block;
+    }
+
+    .dashboard-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .dashboard-card h3 {
+      color: var(--white);
+      margin-bottom: 1rem;
+    }
+
+    .dashboard-card p {
+      opacity: 0.9;
+    }
+
+    .user-info {
+      background-color: var(--white);
+      padding: 1.5rem;
+      border-radius: 10px;
+      margin-bottom: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: var(--shadow);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background-color: var(--white);
+      padding: 1.5rem;
+      border-radius: 10px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-card h4 {
+      color: var(--light-text);
+      font-size: 0.9rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-card .stat-number {
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--secondary-color);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="logo">
+        <h1>UNIFIED MENTOR</h1>
+        <p>ADMIN DASHBOARD</p>
+      </div>
+      <nav>
+        <ul>
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="user-dashboard.html">User View</a></li>
+          <li><a href="#" onclick="handleSignOut()">Logout</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="dashboard-container">
+      <div class="container">
+        <div class="user-info">
+          <div>
+            <h2>Welcome, Admin</h2>
+            <p id="user-email">Loading...</p>
+          </div>
+          <button class="btn btn-danger" onclick="handleSignOut()">Logout</button>
+        </div>
+
+        <h2 class="mb-3">Statistics</h2>
+        <div class="stats-grid" id="stats-container">
+          <div class="stat-card">
+            <h4>Total Shops</h4>
+            <div class="stat-number" id="total-shops">0</div>
+          </div>
+          <div class="stat-card">
+            <h4>Total Products</h4>
+            <div class="stat-number" id="total-products">0</div>
+          </div>
+          <div class="stat-card">
+            <h4>Active Offers</h4>
+            <div class="stat-number" id="total-offers">0</div>
+          </div>
+          <div class="stat-card">
+            <h4>Categories</h4>
+            <div class="stat-number" id="total-categories">0</div>
+          </div>
+        </div>
+
+        <h2 class="mb-3">Management</h2>
+        <div class="dashboard-grid">
+          <a href="create-shop.html" class="dashboard-card">
+            <h3>Create Shop</h3>
+            <p>Add new shop to the mall</p>
+          </a>
+          <a href="manage-shops.html" class="dashboard-card">
+            <h3>Manage Shops</h3>
+            <p>View and edit shop details</p>
+          </a>
+          <a href="manage-offers.html" class="dashboard-card">
+            <h3>Manage Offers</h3>
+            <p>Create and manage offers</p>
+          </a>
+          <a href="manage-categories.html" class="dashboard-card">
+            <h3>Manage Categories</h3>
+            <p>Organize categories and floors</p>
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2024 SuperMall - Unified Mentor. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="../js/config.js"></script>
+  <script>
+    async function loadDashboard() {
+      // Check authentication
+      const session = await checkAuth();
+      if (!session) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      // Get user info
+      const user = await getCurrentUser();
+      if (user) {
+        document.getElementById('user-email').textContent = user.email;
+      }
+
+      // Load statistics
+      try {
+        // Total Shops
+        const { count: shopsCount } = await supabase
+          .from('shops')
+          .select('*', { count: 'exact', head: true });
+        document.getElementById('total-shops').textContent = shopsCount || 0;
+
+        // Total Products
+        const { count: productsCount } = await supabase
+          .from('products')
+          .select('*', { count: 'exact', head: true });
+        document.getElementById('total-products').textContent = productsCount || 0;
+
+        // Active Offers
+        const { count: offersCount } = await supabase
+          .from('offers')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true);
+        document.getElementById('total-offers').textContent = offersCount || 0;
+
+        // Total Categories
+        const { count: categoriesCount } = await supabase
+          .from('categories')
+          .select('*', { count: 'exact', head: true });
+        document.getElementById('total-categories').textContent = categoriesCount || 0;
+      } catch (error) {
+        console.error('Error loading statistics:', error);
+      }
+    }
+
+    async function handleSignOut() {
+      if (confirm('Are you sure you want to logout?')) {
+        await signOut();
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

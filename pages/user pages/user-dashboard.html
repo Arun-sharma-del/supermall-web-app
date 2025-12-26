@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Shops - SuperMall</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .filters {
+      background-color: var(--white);
+      padding: 1.5rem;
+      border-radius: 10px;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+
+    .filter-group > div {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 2rem;
+    }
+
+    .shop-card {
+      background-color: var(--white);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: transform 0.3s;
+      cursor: pointer;
+    }
+
+    .shop-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .shop-card img {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+    }
+
+    .shop-card-content {
+      padding: 1.5rem;
+    }
+
+    .shop-card h3 {
+      color: var(--primary-color);
+      margin-bottom: 0.5rem;
+    }
+
+    .shop-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 1rem;
+    }
+
+    .category-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .tag {
+      padding: 0.25rem 0.75rem;
+      background-color: var(--light-bg);
+      border-radius: 20px;
+      font-size: 0.85rem;
+      color: var(--dark-text);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="logo">
+        <h1>UNIFIED MENTOR</h1>
+        <p>BROWSE SHOPS</p>
+      </div>
+      <nav>
+        <ul>
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="category-details.html">Categories</a></li>
+          <li><a href="login.html">Admin Login</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container" style="padding: 3rem 0;">
+      <h2 class="mb-3">Explore Our Shops</h2>
+
+      <div class="filters">
+        <div class="filter-group">
+          <div>
+            <label for="search">Search</label>
+            <input type="text" id="search" placeholder="Search shops...">
+          </div>
+          <div>
+            <label for="category-filter">Category</label>
+            <select id="category-filter">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+          <div>
+            <label for="floor-filter">Floor</label>
+            <select id="floor-filter">
+              <option value="">All Floors</option>
+            </select>
+          </div>
+          <div>
+            <label for="city-filter">City</label>
+            <select id="city-filter">
+              <option value="">All Cities</option>
+            </select>
+          </div>
+          <div>
+            <button class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="shops-container" class="shop-grid">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2024 SuperMall - Unified Mentor. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="../js/config.js"></script>
+  <script>
+    let allShops = [];
+    let allCategories = [];
+    let allFloors = [];
+
+    async function loadData() {
+      try {
+        // Load shops with category and floor relationships
+        const { data: shops, error: shopsError } = await supabase
+          .from('shops')
+          .select(`
+            *,
+            shop_categories (
+              category_id,
+              categories (id, category_name)
+            ),
+            shop_floors (
+              floor_id,
+              floors (id, floor_name)
+            )
+          `)
+          .eq('is_active', true)
+          .order('created_at', { ascending: false });
+
+        if (shopsError) throw shopsError;
+        allShops = shops || [];
+
+        // Load categories for filter
+        const { data: categories, error: catError } = await supabase
+          .from('categories')
+          .select('*')
+          .order('category_name');
+
+        if (!catError && categories) {
+          allCategories = categories;
+          const select = document.getElementById('category-filter');
+          categories.forEach(cat => {
+            const option = document.createElement('option');
+            option.value = cat.id;
+            option.textContent = cat.category_name;
+            select.appendChild(option);
+          });
+        }
+
+        // Load floors for filter
+        const { data: floors, error: floorError } = await supabase
+          .from('floors')
+          .select('*')
+          .order('floor_number');
+
+        if (!floorError && floors) {
+          allFloors = floors;
+          const select = document.getElementById('floor-filter');
+          floors.forEach(floor => {
+            const option = document.createElement('option');
+            option.value = floor.id;
+            option.textContent = floor.floor_name;
+            select.appendChild(option);
+          });
+        }
+
+        // Get unique cities for filter
+        const cities = [...new Set(shops.map(s => s.city).filter(Boolean))];
+        const citySelect = document.getElementById('city-filter');
+        cities.forEach(city => {
+          const option = document.createElement('option');
+          option.value = city;
+          option.textContent = city;
+          citySelect.appendChild(option);
+        });
+
+        displayShops(allShops);
+      } catch (error) {
+        document.getElementById('shops-container').innerHTML = 
+          `<div class="alert alert-error">${error.message}</div>`;
+      }
+    }
+
+    function displayShops(shops) {
+      const container = document.getElementById('shops-container');
+
+      if (!shops || shops.length === 0) {
+        container.innerHTML = '<p class="text-center">No shops found.</p>';
+        return;
+      }
+
+      container.innerHTML = shops.map(shop => {
+        const categories = shop.shop_categories?.map(sc => sc.categories?.category_name).filter(Boolean) || [];
+        const categoryTags = categories.length > 0 
+          ? `<div class="category-tags">${categories.map(c => `<span class="tag">${c}</span>`).join('')}</div>`
+          : '';
+
+        return `
+          <div class="shop-card" onclick="viewShop('${shop.id}')">
+            <img src="${shop.image_url || 'https://via.placeholder.com/300x200'}" 
+                 alt="${shop.shop_name}"
+                 onerror="this.src='https://via.placeholder.com/300x200'">
+            <div class="shop-card-content">
+              <h3>${shop.shop_name}</h3>
+              <p>${shop.description || 'Discover amazing products and offers'}</p>
+              ${categoryTags}
+              <div class="shop-card-footer">
+                <span>${shop.city || 'Location'}</span>
+                <button class="btn btn-small btn-primary">View Shop</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function applyFilters() {
+      const searchTerm = document.getElementById('search').value.toLowerCase();
+      const categoryId = document.getElementById('category-filter').value;
+      const floorId = document.getElementById('floor-filter').value;
+      const city = document.getElementById('city-filter').value;
+
+      let filtered = allShops;
+
+      if (searchTerm) {
+        filtered = filtered.filter(shop => 
+          shop.shop_name.toLowerCase().includes(searchTerm) ||
+          shop.description?.toLowerCase().includes(searchTerm)
+        );
+      }
+
+      if (categoryId) {
+        filtered = filtered.filter(shop => 
+          shop.shop_categories?.some(sc => sc.category_id === categoryId)
+        );
+      }
+
+      if (floorId) {
+        filtered = filtered.filter(shop => 
+          shop.shop_floors?.some(sf => sf.floor_id === floorId)
+        );
+      }
+
+      if (city) {
+        filtered = filtered.filter(shop => shop.city === city);
+      }
+
+      displayShops(filtered);
+    }
+
+    function viewShop(shopId) {
+      window.location.href = `shop-details.html?id=${shopId}`;
+    }
+
+    // Apply filters on Enter key
+    document.getElementById('search').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') applyFilters();
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
